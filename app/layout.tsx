@@ -1,22 +1,21 @@
 import "./globals.css"
 
 import type { Metadata, Viewport } from "next"
-import { Space_Grotesk, Space_Mono } from "next/font/google"
+import { Inter_Tight } from "next/font/google"
 
-const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-spaceGrotesk" })
-const spaceMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-spaceMono" })
+const interTight = Inter_Tight({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-interTight" })
 
 export const metadata: Metadata = {
-  title: "yp",
-  description: "fast perk searcher for destiny 2",
+  title: "YanisPerks",
+  description: "Fast perk searcher for Destiny 2",
 }
 
-export const viewport: Viewport = { themeColor: "#000000" }
+export const viewport: Viewport = { themeColor: "#12171c" }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${spaceMono.variable}`}>
-      <body className="min-h-screen font-sans antialiased">{children}</body>
+    <html lang="en" className={interTight.variable}>
+      <body className="bg-app min-h-screen font-sans antialiased">{children}</body>
     </html>
   )
 }

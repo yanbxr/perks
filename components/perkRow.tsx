@@ -4,34 +4,43 @@ import { iconUrl, type Perk } from "@/lib/perks"
 
 type Props = {
   perk: Perk
+  selected: boolean
   onHover: (perk: Perk | null, row?: HTMLElement) => void
   onTap: (perk: Perk, row: HTMLElement) => void
-  onCopy: (value: number, label: string) => void
+  onCopy: (perk: Perk) => void
 }
 
-export const PerkRow = memo(function PerkRow({ perk, onHover, onTap, onCopy }: Props) {
+// Bordered card: white/10 border, primary on hover, gradient on the last copied perk.
+export const PerkRow = memo(function PerkRow({ perk, selected, onHover, onTap, onCopy }: Props) {
   return (
     <li
-      onClick={(event) => (event.nativeEvent as PointerEvent).pointerType !== "mouse" && onTap(perk, event.currentTarget)}
-      className="grid h-[max(3.5rem,calc((100dvh-145px)/7))] grid-cols-[2.5rem_1fr_auto] items-center gap-x-4 border-b border-line sm:h-[max(3.5rem,calc((100dvh-153px)/10))] sm:grid-cols-[3rem_1fr_auto] sm:px-6"
+      onClick={(event) => {
+        const mouse = (event.nativeEvent as PointerEvent).pointerType === "mouse"
+        if (mouse) onCopy(perk)
+        else onTap(perk, event.currentTarget)
+      }}
+      onMouseEnter={(event) => onHover(perk, event.currentTarget)}
+      onMouseLeave={() => onHover(null)}
+      // No movement on hover: a lifted card slid its top border under the sticky search bar.
+      className={`group flex cursor-pointer items-center gap-3 border p-4 pr-3 transition-[background-color,border-color,box-shadow] duration-200 ease-out hover:bg-white/[0.03] hover:shadow-[0_10px_28px_-14px_var(--color-primary-light),inset_0_1px_0_rgba(255,255,255,0.05)] active:bg-white/[0.05] ${
+        selected ? "border-gradient" : "border-white/10 hover:border-primary"
+      }`}
     >
-      <img src={iconUrl(perk.icon)} alt="" width={48} height={48} className="size-10 sm:size-12" />
-      <div className="min-w-0">
-        <p
-          onMouseEnter={(event) => onHover(perk, event.currentTarget.closest("li") as HTMLElement)}
-          onMouseLeave={() => onHover(null)}
-          className="w-fit max-w-full truncate text-[15px] font-semibold underline-offset-4 hover:underline"
-        >
-          {perk.name}
-        </p>
-      </div>
+      <img
+        src={iconUrl(perk.icon)}
+        alt=""
+        width={40}
+        height={40}
+        className="size-8 shrink-0 transition-transform duration-200 ease-out group-hover:scale-105 sm:size-10"
+      />
+      <span className="min-w-0 flex-1 truncate text-base">{perk.name}</span>
       <button
         onClick={(event) => {
           event.stopPropagation()
-          onCopy(perk.index, "index")
+          onCopy(perk)
         }}
-        title="copy index"
-        className="w-[calc(5ch+1.5rem)] border border-line py-1 text-center font-mono text-xs tabular-nums hover:border-accent hover:bg-accent hover:text-black"
+        title="Copy index"
+        className="h-7 min-w-7 shrink-0 px-1.5 text-sm text-grey tabular-nums transition-colors duration-100 hover:bg-white/5 hover:text-white"
       >
         {perk.index}
       </button>

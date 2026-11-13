@@ -5,7 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { searchPerks, searchText, toTerms, type Perk } from "@/lib/perks"
 import { usePerks, useQueryParam } from "@/lib/hooks"
 import { PerkRow } from "@/components/perkRow"
-import { PerkTip, placeTip, type Tip } from "@/components/perkTip"
+import { PerkTip, Popup, placeTip, type Tip } from "@/components/perkTip"
 
 const pageSize = 60
 const github = "https://github.com/yanbxr/YanisPerks"
@@ -24,12 +24,16 @@ function copyText(text: string) {
   return copied
 }
 
+type Toast = { perk: Perk; copied: boolean; id: number }
+
 export function PerkSearch() {
   const { state, retry } = usePerks()
   const [query, setQuery] = useQueryParam("q")
   const [visible, setVisible] = useState(pageSize)
   const [tip, setTip] = useState<Tip | null>(null)
-  const [toast, setToast] = useState("")
+  const [toast, setToast] = useState<Toast | null>(null)
+  const [toastShown, setToastShown] = useState(false)
+  const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const tipTimer = useRef(0)
@@ -83,14 +87,23 @@ export function PerkSearch() {
     }
   }, [setQuery])
 
+  // Copy notification: fades in (CSS animation on mount), stays ~2s, fades out over 0.4s, then unmounts.
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(() => setToast(""), 1800)
-    return () => clearTimeout(timer)
+    const hide = setTimeout(() => setToastShown(false), 2000)
+    const remove = setTimeout(() => setToast(null), 2400)
+    return () => {
+      clearTimeout(hide)
+      clearTimeout(remove)
+    }
   }, [toast])
 
-  const copy = useCallback((value: number, label: string) => {
-    setToast(copyText(String(value)) ? `copied ${label} // ${value}` : "clipboard blocked")
+  const copy = useCallback((perk: Perk) => {
+    clearTimeout(tipTimer.current)
+    setTip(null)
+    setSelected(perk.hash)
+    setToastShown(true)
+    setToast({ perk, copied: copyText(String(perk.index)), id: Date.now() })
   }, [])
 
   const hover = useCallback((perk: Perk | null, row?: HTMLElement) => {
@@ -108,129 +121,138 @@ export function PerkSearch() {
     inputRef.current?.focus()
   }
 
-  const toTop = (event: React.MouseEvent) => {
+  // Title link: back to the start, with an empty search.
+  const goHome = (event: React.MouseEvent) => {
     event.preventDefault()
+    clearTimeout(tipTimer.current)
+    setTip(null)
+    setQuery("")
+    inputRef.current?.blur()
     scrollTo({ top: 0, behavior: "smooth" })
   }
 
   const ready = state.status === "ready"
+  const count = !ready ? "" : terms.length ? `${results.length.toLocaleString("en-US")} ${results.length === 1 ? "result" : "results"}` : `${results.length.toLocaleString("en-US")} perks`
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-line bg-black/85 font-mono text-sm backdrop-blur">
-        <div className="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-5 sm:px-10">
-          <a href="./" onClick={toTop} className="justify-self-start font-bold text-accent" aria-label="back to top">
-            //
+      <header className="bg-app sticky top-0 z-40 border-b border-white/10">
+        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-5 sm:px-12 lg:max-w-6xl">
+          <a href="./" onClick={goHome} className="flex items-center gap-2.5 font-semibold" aria-label="Home">
+            <img src={`${process.env.NEXT_PUBLIC_BASE_PATH}/icon.svg`} alt="" width={20} height={20} className="size-5" />
+            YanisPerks
           </a>
-          <span className="font-bold">yp</span>
-          <a href={github} target="_blank" rel="noreferrer" className="justify-self-end text-dim hover:text-accent">
-            github [↗]
+          <a href={github} target="_blank" rel="noreferrer" className="text-sm text-primary-lighter transition-colors duration-100 hover:text-secondary-lighter">
+            GitHub
           </a>
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-5 sm:px-10">
-        <section className="pb-4 pt-10 sm:pt-16">
-          <p className="font-mono text-xs text-accent">destiny 2 // sandbox perks</p>
-          <h1 className="mt-3 whitespace-nowrap text-[clamp(1.25rem,5.6vw,3.25rem)] font-bold leading-none tracking-tight">
-            for all my <span className="normal-case">YanisPasters</span>
-          </h1>
-          <p className="mt-4 font-mono text-sm text-dim">fast perk searcher. hover a perk for details, click an index to copy it.</p>
+      <div className="mx-auto max-w-2xl px-5 sm:px-12 lg:max-w-6xl">
+        <section className="pb-2 pt-10 sm:pt-14">
+          <p className="text-sm text-grey">@yanbxr</p>
+          <h1 className="mt-3 text-[clamp(2rem,8vw,3.5rem)] font-semibold leading-[1.05]">For all my YanisPasters</h1>
+          <h2 className="mt-3 text-xl font-light">Fast perk searcher. Hover a perk for details, click one to copy its index.</h2>
         </section>
 
-        <div className="sticky top-[57px] z-30 bg-black py-4">
-          <div className="flex items-center bg-[#111] text-white">
+        <div className="bg-app sticky top-[57px] z-30 pt-6">
+          <div className="group relative flex items-center">
             <input
               ref={inputRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="search name, description or index"
-              className="h-14 w-full min-w-0 bg-transparent px-5 text-lg font-semibold placeholder:text-dim sm:h-16 sm:px-6 sm:text-2xl"
-              aria-label="search perks"
+              placeholder="Search name, description or index"
+              className="peer h-12 w-full min-w-0 bg-transparent pr-10 text-xl placeholder:text-grey"
+              aria-label="Search perks"
               autoComplete="off"
               spellCheck={false}
             />
-            {query ? (
-              <button onClick={clear} className="mr-3 shrink-0 px-2 py-1 font-mono text-sm text-dim hover:text-white sm:mr-4" aria-label="clear search">
-                [x]
-              </button>
-            ) : (
-              <kbd className="mr-5 hidden shrink-0 font-mono text-sm text-dim sm:mr-6 sm:block">[/]</kbd>
-            )}
+            {/* Underline: white/10, primary on hover, gradient on focus. */}
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-white/10 transition-colors duration-100 group-hover:bg-primary" />
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-linear-45 from-secondary-light to-primary-light opacity-0 transition-opacity duration-100 peer-focus:opacity-100" />
+            <button
+              onClick={clear}
+              disabled={!query}
+              className="absolute right-0 flex size-10 items-center justify-center disabled:cursor-default"
+              aria-label="Clear search"
+            >
+              <svg viewBox="0 0 24 24" className={`size-6 transition-colors duration-100 ${query ? "fill-primary-light" : "fill-white/15"}`}>
+                {query ? (
+                  <path d="M6.4 19 5 17.6 10.6 12 5 6.4 6.4 5l5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6Z" />
+                ) : (
+                  <path d="M19.6 21 13.3 14.7a6 6 0 0 1-3.8 1.3q-2.7 0-4.6-1.9T3 9.5q0-2.7 1.9-4.6T9.5 3q2.7 0 4.6 1.9T16 9.5a6 6 0 0 1-1.3 3.8l6.3 6.3ZM9.5 14q1.9 0 3.2-1.3T14 9.5q0-1.9-1.3-3.2T9.5 5Q7.6 5 6.3 6.3T5 9.5q0 1.9 1.3 3.2T9.5 14Z" />
+                )}
+              </svg>
+            </button>
           </div>
+          <p className="mt-1.5 h-4 text-xs text-grey" aria-live="polite">
+            {count}
+          </p>
+          <div className="h-[18px]" />
         </div>
 
         <main className="min-h-[50vh]">
           {state.status === "loading" && (
-            <p className="py-10 font-mono text-sm text-dim">
-              loading sandbox perks<span className="animate-pulse text-accent">_</span>
-            </p>
+            <div className="flex justify-center py-6" role="status" aria-label="Loading perks">
+              <svg viewBox="0 0 100 100" className="size-18">
+                <circle className="loader-ring" cx="50" cy="50" r="40" fill="none" strokeWidth="3.6" stroke="var(--color-primary)" vectorEffect="non-scaling-stroke" />
+                <circle className="loader-ring" cx="50" cy="50" r="40" fill="none" strokeWidth="3.6" stroke="var(--color-primary)" vectorEffect="non-scaling-stroke" />
+              </svg>
+            </div>
           )}
 
           {state.status === "error" && (
-            <div className="py-10 font-mono text-sm">
-              <p className="text-2xl font-bold">could not load perks</p>
-              <p className="mt-2 text-dim">{state.message}</p>
-              <button onClick={retry} className="mt-6 bg-accent px-5 py-3 text-black hover:bg-white">
-                try again
+            <div className="py-6">
+              <p className="text-base">Could not load perks</p>
+              <p className="mt-3 text-sm text-error">{state.message}</p>
+              <button
+                onClick={retry}
+                className="mt-4 p-2.5 text-sm text-[#eee] shadow-[inset_0_-1px_0_var(--color-primary)] transition-[box-shadow,color] duration-200 hover:text-white hover:shadow-[inset_0_-4px_0_var(--color-primary)]"
+              >
+                Try again
               </button>
             </div>
           )}
 
           {ready && results.length === 0 && (
-            <p className="py-10 font-mono text-sm text-dim">no perks match &quot;{deferredQuery}&quot;</p>
+            <p className="mt-3 text-center text-sm text-grey">No perks match &quot;{deferredQuery}&quot;</p>
           )}
 
-          <ul className={query !== deferredQuery ? "opacity-60" : undefined}>
+          {/* pt-0.5 keeps the first row's top border clear of the sticky bar's (sub-pixel) bottom edge. */}
+          <ul className={`grid gap-3 pt-0.5 transition-opacity lg:grid-cols-2 xl:grid-cols-3 ${query !== deferredQuery ? "opacity-60" : ""}`}>
             {results.slice(0, visible).map((perk) => (
-              <PerkRow key={perk.hash} perk={perk} onHover={hover} onTap={tap} onCopy={copy} />
+              <PerkRow key={perk.hash} perk={perk} selected={perk.hash === selected} onHover={hover} onTap={tap} onCopy={copy} />
             ))}
           </ul>
           <div ref={sentinelRef} aria-hidden />
         </main>
 
-        <Footer manifest={ready ? state.version : "…"} />
+        <footer className="mt-10 flex items-start justify-between gap-6 border-t border-white/10 py-6 text-xs text-grey">
+          <div className="min-w-0 space-y-1.5">
+            <p className="truncate">Manifest {ready ? state.version : "loading"}</p>
+            <p>Discord @yanbxr</p>
+          </div>
+          <a href={github} target="_blank" rel="noreferrer" className="shrink-0 text-primary-lighter transition-colors duration-100 hover:text-secondary-lighter">
+            GitHub
+          </a>
+        </footer>
 
         <PerkTip tip={tip} />
 
-        <div
-          role="status"
-          className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 bg-accent px-4 py-3 font-mono text-xs text-black transition-opacity ${toast ? "opacity-100" : "pointer-events-none opacity-0"}`}
-        >
-          {toast}
-        </div>
+        {toast && (
+          <div
+            key={toast.id}
+            role="status"
+            className={`fixed bottom-4 right-4 z-50 w-[min(320px,calc(100vw-32px))] animate-fade-in transition-opacity duration-400 ${toastShown ? "" : "pointer-events-none opacity-0"}`}
+          >
+            <Popup
+              perk={toast.perk}
+              title={toast.copied ? `Copied index ${toast.perk.index}` : "Clipboard blocked"}
+              body={toast.copied ? toast.perk.name : `Copy ${toast.perk.index} manually.`}
+            />
+          </div>
+        )}
       </div>
     </>
-  )
-}
-
-function Footer({ manifest }: { manifest: string }) {
-  const footerRef = useRef<HTMLElement>(null)
-  const manifestRef = useRef<HTMLSpanElement>(null)
-  const discordRef = useRef<HTMLSpanElement>(null)
-  const [fits, setFits] = useState(true)
-
-  useEffect(() => {
-    const footer = footerRef.current
-    if (!footer) return
-    const measure = () => {
-      const needed = (manifestRef.current?.scrollWidth ?? 0) + (discordRef.current?.offsetWidth ?? 0) + 24
-      setFits(needed <= footer.clientWidth)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(footer)
-    return () => observer.disconnect()
-  }, [manifest])
-
-  return (
-    <footer ref={footerRef} className="relative flex justify-between overflow-hidden py-8 font-mono text-xs text-dim">
-      <span ref={manifestRef} className={`whitespace-nowrap ${fits ? "" : "invisible absolute"}`} aria-hidden={!fits}>
-        manifest {manifest}
-      </span>
-      <span ref={discordRef} className={`whitespace-nowrap ${fits ? "" : "mx-auto"}`}>
-        discord @yanbxr
-      </span>
-    </footer>
   )
 }
