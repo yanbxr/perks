@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
-import { loadPerks, type Perk } from "@/lib/perks"
+import { loadPerks, type Perk } from "@/library/perks"
 
 type PerksState =
   | { status: "loading" }

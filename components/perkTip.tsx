@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react"
 
-import { iconUrl, type Perk } from "@/lib/perks"
+import { iconUrl, type Perk } from "@/library/perks"
 
 export type Tip = {
   perk: Perk

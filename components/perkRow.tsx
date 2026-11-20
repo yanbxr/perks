@@ -1,6 +1,6 @@
 import { memo } from "react"
 
-import { iconUrl, type Perk } from "@/lib/perks"
+import { iconUrl, type Perk } from "@/library/perks"
 
 type Props = {
   perk: Perk

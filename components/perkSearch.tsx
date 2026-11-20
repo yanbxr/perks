@@ -2,8 +2,8 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 
-import { searchPerks, searchText, toTerms, type Perk } from "@/lib/perks"
-import { usePerks, useQueryParam } from "@/lib/hooks"
+import { searchPerks, searchText, toTerms, type Perk } from "@/library/perks"
+import { usePerks, useQueryParam } from "@/library/hooks"
 import { PerkRow } from "@/components/perkRow"
 import { PerkTip, Popup, placeTip, type Tip } from "@/components/perkTip"
 
