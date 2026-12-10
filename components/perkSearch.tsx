@@ -8,7 +8,7 @@ import { PerkRow } from "@/components/perkRow"
 import { PerkTip, Popup, placeTip, type Tip } from "@/components/perkTip"
 
 const pageSize = 60
-const github = "https://github.com/yanbxr/YanisPerks"
+const github = "https://github.com/yanbxr/perks"
 
 function copyText(text: string) {
   navigator.clipboard?.writeText(text).catch(() => {})
